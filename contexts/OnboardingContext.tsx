@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Image } from 'react-native';
 import { useAuth } from './AuthContext';
 import { completeUserOnboarding } from '../lib/supabase/auth';
+import { track, Events } from '../lib/analytics';
 import { preloadDay1Images } from '../utils/preloadImages';
 
 export type OnboardingStep =
@@ -105,7 +106,6 @@ export function OnboardingProvider({ children }: OnboardingProviderProps) {
       }
     } else {
       setIsOnboardingComplete(false);
-      setCurrentStep('name-input');
       setUserName('');
     }
   }, [user]);
@@ -167,6 +167,7 @@ export function OnboardingProvider({ children }: OnboardingProviderProps) {
       if (result.success) {
         setCurrentStep('complete');
         setIsOnboardingComplete(true);
+        track(Events.ONBOARDING_COMPLETED);
         console.log('✅ Onboarding completed successfully');
         // Refresh user so onboarding_completed_at is live in AuthContext
         await refreshUser();

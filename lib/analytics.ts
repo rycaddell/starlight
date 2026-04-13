@@ -5,6 +5,7 @@ export const Events = {
   APP_OPENED:                 'App: Opened',
   // Auth
   AUTH_PROFILE_CREATED:       'Auth: Profile Created',
+  ONBOARDING_COMPLETED:       'Onboarding: Completed',
   AUTH_LEGACY_USER_MIGRATED:  'Auth: Legacy User Migrated',
   AUTH_SIGNED_OUT:            'Auth: Signed Out',
   // Day 1
