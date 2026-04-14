@@ -25,7 +25,7 @@ interface JournalBottomSheetProps {
   onClose: () => void;
   mode: 'free' | 'guided';
   promptText: string | null;
-  onSubmit: (text: string, timestamp: string, entryType: 'text' | 'voice') => void;
+  onSubmit: (text: string, timestamp: string, entryType: 'text' | 'voice') => Promise<boolean>;
   defaultTab: 'text' | 'voice';
 
   // Voice recording props
@@ -81,9 +81,11 @@ export const JournalBottomSheet: React.FC<JournalBottomSheetProps> = ({
         hour12: true,
       });
 
-      await onSubmit(journalText.trim(), timestamp, 'text');
-      setJournalText('');
-      onClose();
+      const success = await onSubmit(journalText.trim(), timestamp, 'text');
+      if (success) {
+        setJournalText('');
+        onClose();
+      }
     }
   };
 

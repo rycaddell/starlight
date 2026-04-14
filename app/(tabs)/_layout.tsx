@@ -11,6 +11,7 @@ import { useFriendBadge } from '@/contexts/FriendBadgeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase/client';
 import { useVoiceRecovery } from '@/hooks/useVoiceRecovery';
+import { usePendingTextSync } from '@/hooks/usePendingTextSync';
 
 export default function TabLayout() {
   const { unreadCount } = useUnreadShares();
@@ -19,6 +20,7 @@ export default function TabLayout() {
   const [hasMirrors, setHasMirrors] = useState(false);
   const insets = useSafeAreaInsets();
   const { isRecovering, recoveryMessage } = useVoiceRecovery(user?.id ?? null);
+  usePendingTextSync(user?.id ?? null);
 
   // Combined badge count: unread shares + new friends
   const totalBadgeCount = unreadCount + newFriendsCount;

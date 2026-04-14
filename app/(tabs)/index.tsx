@@ -8,6 +8,7 @@ import * as Sentry from '@sentry/react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAudioRecording } from '../../hooks/useAudioRecording';
 import { saveJournalEntry, getTodaysAnsweredPrompts } from '../../lib/supabase/journals';
+import { enqueuePendingTextEntry } from '../../hooks/usePendingTextSync';
 import { MirrorStatus } from '../../components/ui/MirrorStatus';
 import { GuidedPromptSingle, GuidedPromptSingleHandle } from '../../components/journal/GuidedPromptSingle';
 import { JournalOption } from '../../components/ui/JournalOption';
@@ -272,7 +273,66 @@ function JournalScreen() {
     text: string,
     timestamp: string,
     entryType: 'text' | 'voice'
-  ) => {
+  ): Promise<boolean> => {
+    if (entryType === 'text') {
+      if (!isAuthenticated || !user) {
+        Alert.alert('Error', 'Please sign in to save journal entries.');
+        return false;
+      }
+
+      const promptText = sheetMode === 'guided' ? sheetPrompt : null;
+
+      // First attempt
+      let result = await saveJournalEntry(text, user.id, entryType, promptText);
+
+      if (!result.success) {
+        // Auto-retry once after 1.5s (silent — covers transient network drops)
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        result = await saveJournalEntry(text, user.id, entryType, promptText);
+      }
+
+      if (result.success) {
+        track(Events.JOURNAL_CREATED, {
+          entry_type: entryType,
+          mode: sheetMode,
+          has_prompt: !!sheetPrompt,
+          content_length: text.length,
+        });
+        router.push({ pathname: '/(tabs)/mirror', params: { journalText: text, timestamp } });
+        if (isAuthenticated && user) {
+          await loadJournals();
+          await loadTodayAnsweredPrompts();
+        }
+        return true;
+      }
+
+      // Both attempts failed — queue for next launch
+      try {
+        await enqueuePendingTextEntry({
+          content: text,
+          customUserId: user.id,
+          entryType,
+          promptText,
+          createdAt: new Date().toISOString(),
+        });
+        Sentry.captureException(new Error('Text journal queued after two failed save attempts'), {
+          tags: { component: 'JournalScreen', action: 'save_text_queued' },
+          contexts: { journal: { contentLength: text.length, hasPrompt: !!promptText } },
+        });
+        Alert.alert(
+          'Unable to save',
+          "We've stored a copy and will retry the next time you open the app."
+        );
+      } catch {
+        // AsyncStorage write failed — tell the user their entry was not saved
+        Alert.alert('Unable to save', 'Please check your connection and try again.');
+        return false;
+      }
+
+      return true; // entry is queued — close modal and clear text
+    }
+
+    // Voice path — existing behavior
     const saved = await saveJournalToDatabase(
       text,
       timestamp,
@@ -282,21 +342,18 @@ function JournalScreen() {
 
     if (saved) {
       track(Events.JOURNAL_CREATED, {
-        entry_type: 'text',
+        entry_type: entryType,
         mode: sheetMode,
         has_prompt: !!sheetPrompt,
         content_length: text.length,
       });
-      router.push({
-        pathname: '/(tabs)/mirror',
-        params: { journalText: text, timestamp }
-      });
-
+      router.push({ pathname: '/(tabs)/mirror', params: { journalText: text, timestamp } });
       if (isAuthenticated && user) {
         await loadJournals();
         await loadTodayAnsweredPrompts();
       }
     }
+    return saved;
   };
 
   const handleDay1Close = async () => {
