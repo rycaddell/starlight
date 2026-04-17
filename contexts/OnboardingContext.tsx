@@ -1,6 +1,7 @@
 // contexts/OnboardingContext.tsx - Updated for new onboarding flow
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Image } from 'react-native';
+import * as Sentry from '@sentry/react-native';
 import { useAuth } from './AuthContext';
 import { completeUserOnboarding } from '../lib/supabase/auth';
 import { track, Events } from '../lib/analytics';
@@ -92,20 +93,38 @@ export function OnboardingProvider({ children }: OnboardingProviderProps) {
   useEffect(() => {
     if (user) {
       const completed = hasUserCompletedOnboarding(user);
+      Sentry.addBreadcrumb({
+        category: 'onboarding',
+        message: 'OnboardingContext: user effect fired — user exists',
+        data: {
+          userId: user.id,
+          onboarding_completed_at: user.onboarding_completed_at ?? null,
+          completed,
+          currentStep,
+        },
+        level: 'debug',
+      });
       setIsOnboardingComplete(completed);
 
       if (completed) {
         setCurrentStep('complete');
       } else {
-        // Only initialise userName from the user record — do NOT reset currentStep.
-        // Resetting here would send new users back to 'name-input' the moment
-        // completeProfileSetup() sets user in AuthContext (their row now exists but
-        // onboarding_completed_at is still null). The step advances naturally via
-        // goToNextStep() in NarrativeOnboardingScreen.
+        // Only initialise userName — do NOT reset currentStep here.
+        // This branch fires when completeProfileSetup() creates the users row:
+        // user transitions null → non-null while onboarding_completed_at is still null.
+        // Resetting currentStep here would send the user back to name-input mid-flow.
+        // currentStep is only reset in the null-user branch below (sign-out path).
         setUserName(user.display_name || '');
       }
     } else {
+      Sentry.addBreadcrumb({
+        category: 'onboarding',
+        message: 'OnboardingContext: user effect fired — user is null',
+        data: { currentStep },
+        level: 'debug',
+      });
       setIsOnboardingComplete(false);
+      setCurrentStep('name-input'); // Reset step on sign-out so a subsequent sign-in starts fresh
       setUserName('');
     }
   }, [user]);

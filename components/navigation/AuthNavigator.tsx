@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Sentry from '@sentry/react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOnboarding } from '../../contexts/OnboardingContext';
 import { PhoneAuthScreen } from '../auth/PhoneAuthScreen';
@@ -16,11 +17,25 @@ interface AuthNavigatorProps {
 }
 
 export function AuthNavigator({ children }: AuthNavigatorProps) {
-  const { isAuthenticated, isLoading, sendOTP, verifyOTP } = useAuth();
+  const { isAuthenticated, isLoading, isNewUser, user, sendOTP, verifyOTP } = useAuth();
   const { isOnboardingComplete } = useOnboarding();
 
   const [authStep, setAuthStep] = useState<AuthStep>('phone');
   const [phoneNumber, setPhoneNumber] = useState(''); // E.164
+
+  Sentry.addBreadcrumb({
+    category: 'navigation',
+    message: 'AuthNavigator render',
+    data: {
+      isLoading,
+      isAuthenticated,
+      isNewUser,
+      isOnboardingComplete,
+      hasUser: !!user,
+      onboarding_completed_at: user?.onboarding_completed_at ?? null,
+    },
+    level: 'debug',
+  });
 
   if (isLoading) {
     return (
