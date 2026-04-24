@@ -345,6 +345,12 @@ function MirrorScreen() {
         });
 
         // Open Day 1 viewer
+        if (!result.mirror.has_been_viewed) {
+          const markResult = await markMirrorAsViewed(mirrorId);
+          if (!markResult.success) {
+            console.error('⚠️ Failed to mark day_1 mirror as viewed:', markResult.error);
+          }
+        }
         setDay1ViewerVisible(true);
         return;
       }
