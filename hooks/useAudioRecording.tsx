@@ -287,7 +287,15 @@ export const useAudioRecording = (onTranscriptionComplete?: (text: string, times
       }
 
       console.log('🔧 [HOOK] Configuring audio mode for recording...');
-      // Configure audio mode for recording
+      // Toggle allowsRecordingIOS off first to release any lingering native AVAudioRecorder
+      // session that iOS may still hold even when React state shows recording=null (e.g. after
+      // an interruption or edge-case stop path). Without this, createAsync throws
+      // "Only one Recording object can be prepared at a given time."
+      try {
+        await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+      } catch (e) {
+        // Non-fatal — proceed and let createAsync surface any real error
+      }
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: true,
         playsInSilentModeIOS: true,

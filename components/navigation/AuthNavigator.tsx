@@ -2,11 +2,14 @@
 import React, { useState } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Sentry from '@sentry/react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOnboarding } from '../../contexts/OnboardingContext';
 import { PhoneAuthScreen } from '../auth/PhoneAuthScreen';
 import { OTPVerifyScreen } from '../auth/OTPVerifyScreen';
 import { OnboardingNavigator } from '../onboarding/OnboardingNavigator';
+import { ShutdownScreen } from '../shutdown/ShutdownScreen';
+import { SHUTDOWN_MODE } from '../../lib/shutdown/config';
 import { colors } from '../../theme/designTokens';
 
 type AuthStep = 'phone' | 'otp';
@@ -16,11 +19,25 @@ interface AuthNavigatorProps {
 }
 
 export function AuthNavigator({ children }: AuthNavigatorProps) {
-  const { isAuthenticated, isLoading, sendOTP, verifyOTP } = useAuth();
+  const { isAuthenticated, isLoading, isNewUser, user, sendOTP, verifyOTP } = useAuth();
   const { isOnboardingComplete } = useOnboarding();
 
   const [authStep, setAuthStep] = useState<AuthStep>('phone');
   const [phoneNumber, setPhoneNumber] = useState(''); // E.164
+
+  Sentry.addBreadcrumb({
+    category: 'navigation',
+    message: 'AuthNavigator render',
+    data: {
+      isLoading,
+      isAuthenticated,
+      isNewUser,
+      isOnboardingComplete,
+      hasUser: !!user,
+      onboarding_completed_at: user?.onboarding_completed_at ?? null,
+    },
+    level: 'debug',
+  });
 
   if (isLoading) {
     return (
@@ -65,6 +82,12 @@ export function AuthNavigator({ children }: AuthNavigatorProps) {
         }}
       />
     );
+  }
+
+  // Final update: the app is shutting down. Signed-in users see only the shutdown
+  // takeover (data export + thank-you), never onboarding or the main app.
+  if (SHUTDOWN_MODE) {
+    return <ShutdownScreen />;
   }
 
   if (!isOnboardingComplete) {

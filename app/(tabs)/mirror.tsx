@@ -23,6 +23,10 @@ import { getDay1Mirror } from '../../lib/supabase/day1';
 import { Day1MirrorViewer } from '../../components/day1/Day1MirrorViewer';
 import * as Sentry from '@sentry/react-native';
 import { track, Events } from '../../lib/analytics';
+import * as StoreReview from 'expo-store-review';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const REVIEW_REQUESTED_KEY = '@oxbow:has_requested_review';
 
 function MirrorScreen() {
   const router = useRouter();
@@ -204,7 +208,7 @@ function MirrorScreen() {
     }
   };
 
-  const handleCloseMirror = () => {
+  const handleCloseMirror = async () => {
     closeMirrorViewer();
     setCurrentMirrorId(null);
     loadUserMirrors();
@@ -222,6 +226,17 @@ function MirrorScreen() {
         setPastJournalsModalVisible(true);
         setShouldRestorePastJournalsModal(false);
       }, 300);
+    }
+
+    // App Store review prompt — fires once ever, only on regular mirror close
+    try {
+      const alreadyRequested = await AsyncStorage.getItem(REVIEW_REQUESTED_KEY);
+      if (!alreadyRequested && await StoreReview.isAvailableAsync()) {
+        await AsyncStorage.setItem(REVIEW_REQUESTED_KEY, 'true');
+        await StoreReview.requestReview();
+      }
+    } catch {
+      // Silently ignore — review prompt is non-critical
     }
   };
 
@@ -330,6 +345,12 @@ function MirrorScreen() {
         });
 
         // Open Day 1 viewer
+        if (!result.mirror.has_been_viewed) {
+          const markResult = await markMirrorAsViewed(mirrorId);
+          if (!markResult.success) {
+            console.error('⚠️ Failed to mark day_1 mirror as viewed:', markResult.error);
+          }
+        }
         setDay1ViewerVisible(true);
         return;
       }

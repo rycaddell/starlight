@@ -85,6 +85,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const resolveAppUser = async () => {
     setIsLoading(true); // Show spinner while DB lookup is in flight, even on re-resolve
     if (!supabase || !session?.user?.id) {
+      Sentry.addBreadcrumb({
+        category: 'auth',
+        message: 'resolveAppUser: early exit — no supabase client or no session user id',
+        data: { hasSupabase: !!supabase, hasSessionUserId: !!session?.user?.id },
+        level: 'warning',
+      });
       setUser(null);
       setIsNewUser(false);
       setIsLoading(false);
@@ -95,6 +101,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
+      Sentry.addBreadcrumb({
+        category: 'auth',
+        message: 'resolveAppUser: starting lookup',
+        data: { authUserId: session.user.id, sessionPhone: session.user.phone ?? null },
+        level: 'info',
+      });
+
       // Primary lookup: find row by auth_user_id (covers all users after first sign-in)
       const { data, error } = await supabase
         .from('users')
@@ -105,6 +118,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (error) throw error;
 
       if (data) {
+        Sentry.addBreadcrumb({
+          category: 'auth',
+          message: 'resolveAppUser: found by auth_user_id → existing user',
+          data: { userId: data.id, onboarding_completed_at: data.onboarding_completed_at ?? null },
+          level: 'info',
+        });
         setUser(data);
         setIsNewUser(false);
         Sentry.setUser({ id: data.id });
@@ -127,6 +146,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Supabase strips the leading + from session.user.phone — normalize before querying.
       const rawPhone = session.user.phone ?? '';
       const normalizedPhone = rawPhone.startsWith('+') ? rawPhone : `+${rawPhone}`;
+
+      Sentry.addBreadcrumb({
+        category: 'auth',
+        message: 'resolveAppUser: no auth_user_id match, trying phone lookup',
+        data: { normalizedPhone, phoneLength: normalizedPhone.length },
+        level: 'info',
+      });
 
       if (normalizedPhone.length > 1) {
         const { data: legacyUser, error: legacyError } = await supabase
@@ -180,6 +206,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // No match by auth_user_id or phone → brand-new user needs profile setup
+      Sentry.addBreadcrumb({
+        category: 'auth',
+        message: 'resolveAppUser: no match found → isNewUser = true',
+        level: 'info',
+      });
       setUser(null);
       setIsNewUser(true);
     } catch (error) {
