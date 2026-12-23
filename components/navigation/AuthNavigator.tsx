@@ -8,6 +8,8 @@ import { useOnboarding } from '../../contexts/OnboardingContext';
 import { PhoneAuthScreen } from '../auth/PhoneAuthScreen';
 import { OTPVerifyScreen } from '../auth/OTPVerifyScreen';
 import { OnboardingNavigator } from '../onboarding/OnboardingNavigator';
+import { ShutdownScreen } from '../shutdown/ShutdownScreen';
+import { SHUTDOWN_MODE } from '../../lib/shutdown/config';
 import { colors } from '../../theme/designTokens';
 
 type AuthStep = 'phone' | 'otp';
@@ -80,6 +82,12 @@ export function AuthNavigator({ children }: AuthNavigatorProps) {
         }}
       />
     );
+  }
+
+  // Final update: the app is shutting down. Signed-in users see only the shutdown
+  // takeover (data export + thank-you), never onboarding or the main app.
+  if (SHUTDOWN_MODE) {
+    return <ShutdownScreen />;
   }
 
   if (!isOnboardingComplete) {
