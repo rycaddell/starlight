@@ -4,7 +4,7 @@ export default {
     expo: {
       name: "Oxbow",
       slug: "starlight",
-      version: "1.0.4",
+      version: "1.0.5",
       orientation: "portrait",
       icon: "./assets/images/oxbow_app_icon.png",
       scheme: "oxbow",
